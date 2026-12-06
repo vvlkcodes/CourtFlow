@@ -1,0 +1,41 @@
+-- Keep CourtFlow operational data outside Supabase's exposed public API schema.
+-- The Flask backend connects server-side with search_path=courtflow_private,public.
+ALTER TABLE public.users SET SCHEMA courtflow_private;
+ALTER TABLE public.courts SET SCHEMA courtflow_private;
+ALTER TABLE public.courtrooms SET SCHEMA courtflow_private;
+ALTER TABLE public.cases SET SCHEMA courtflow_private;
+ALTER TABLE public.case_lawyers SET SCHEMA courtflow_private;
+ALTER TABLE public.case_clients SET SCHEMA courtflow_private;
+ALTER TABLE public.hearings SET SCHEMA courtflow_private;
+ALTER TABLE public.documents SET SCHEMA courtflow_private;
+ALTER TABLE public.proceedings SET SCHEMA courtflow_private;
+ALTER TABLE public.orders_tbl SET SCHEMA courtflow_private;
+ALTER TABLE public.judgments SET SCHEMA courtflow_private;
+ALTER TABLE public.timeline SET SCHEMA courtflow_private;
+ALTER TABLE public.notifications SET SCHEMA courtflow_private;
+ALTER TABLE public.audit_logs SET SCHEMA courtflow_private;
+ALTER TABLE public.lawyer_notes SET SCHEMA courtflow_private;
+ALTER TABLE public.document_requests SET SCHEMA courtflow_private;
+ALTER TABLE public.case_summaries SET SCHEMA courtflow_private;
+ALTER TABLE public.lawyer_profiles SET SCHEMA courtflow_private;
+ALTER TABLE public.lawyer_requests SET SCHEMA courtflow_private;
+ALTER TABLE public.case_messages SET SCHEMA courtflow_private;
+ALTER TABLE public.certified_copy_requests SET SCHEMA courtflow_private;
+ALTER TABLE public.notification_preferences SET SCHEMA courtflow_private;
+ALTER TABLE public.hearing_reminder_dispatches SET SCHEMA courtflow_private;
+ALTER TABLE public.case_filings SET SCHEMA courtflow_private;
+ALTER TABLE public.case_parties SET SCHEMA courtflow_private;
+ALTER TABLE public.ai_summary_cache SET SCHEMA courtflow_private;
+ALTER TABLE public.sse_tickets SET SCHEMA courtflow_private;
+ALTER TABLE public.otp_challenges SET SCHEMA courtflow_private;
+ALTER TABLE public.auth_sessions SET SCHEMA courtflow_private;
+ALTER TABLE public.rate_limit_buckets SET SCHEMA courtflow_private;
+ALTER TABLE public.case_number_counters SET SCHEMA courtflow_private;
+ALTER TABLE public.hearing_reservations SET SCHEMA courtflow_private;
+
+REVOKE ALL ON SCHEMA courtflow_private FROM PUBLIC, anon, authenticated;
+REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA courtflow_private FROM anon, authenticated;
+REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA courtflow_private FROM anon, authenticated;
+GRANT USAGE ON SCHEMA courtflow_private TO postgres, service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA courtflow_private TO postgres, service_role;
+GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA courtflow_private TO postgres, service_role;

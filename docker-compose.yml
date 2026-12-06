@@ -1,0 +1,39 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: courtflow
+      MYSQL_USER: courtflow
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in your environment}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in your environment}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  web:
+    build: .
+    environment:
+      DATABASE_URL: mysql+pymysql://courtflow:${MYSQL_PASSWORD}@mysql:3306/courtflow
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your environment}
+      COURTFLOW_ENV: production
+    ports:
+      - "5000:5000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+  reminders:
+    build: .
+    command: ["python", "reminders.py"]
+    environment:
+      DATABASE_URL: mysql+pymysql://courtflow:${MYSQL_PASSWORD}@mysql:3306/courtflow
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your environment}
+      COURTFLOW_ENV: production
+      HEARING_REMINDER_DAYS: ${HEARING_REMINDER_DAYS:-1}
+    depends_on:
+      mysql:
+        condition: service_healthy
+volumes:
+  mysql_data:
