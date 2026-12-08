@@ -114,7 +114,7 @@ Use a password manager to keep the four passwords. Do not reuse the administrato
 | PDF generation | ReportLab |
 | Containerization | Docker, Docker Compose |
 | Hosting | Render |
-| Email delivery | Gmail SMTP using a Google App Password |
+| Email delivery | Brevo transactional email API over HTTPS; local/paid-host Gmail SMTP fallback |
 | CI | GitHub Actions, pytest, Node.js syntax check, Docker build |
 
 ## Architecture
@@ -125,7 +125,7 @@ flowchart TD
     B --> C[Flask application on Render]
     C --> D[Authentication and role checks]
     D --> E[(Supabase PostgreSQL)]
-    C --> F[Gmail SMTP]
+    C --> F[Brevo HTTPS email API]
     F --> A
     C --> G[Private document storage]
     G --> E
@@ -223,8 +223,10 @@ For exact setup steps and required variables, see [RENDER_DEPLOYMENT.md](RENDER_
 | `COURTFLOW_ENV` | Set to `production` on the hosted service. |
 | `JWT_SECRET` | Unique random secret, at least 32 characters. |
 | `DATABASE_URL` | Supabase PostgreSQL Session Pooler URI. |
-| `GMAIL_EMAIL` | Sender address for login and password-reset OTPs. |
-| `GMAIL_APP_PASSWORD` | Gmail App Password used by SMTP. |
+| `BREVO_API_KEY` | Brevo transactional email API key; keep it secret. |
+| `BREVO_SENDER_EMAIL` | Verified sender email address registered in Brevo. |
+| `BREVO_SENDER_NAME` | Optional sender display name; defaults to CourtFlow. |
+| `GMAIL_EMAIL` / `GMAIL_APP_PASSWORD` | Optional local-development or paid-host SMTP fallback; not used on Render Free. |
 | `WEB_CONCURRENCY` | Gunicorn worker count; currently set to `1`. |
 | `SUPABASE_URL` | Optional; enables Supabase Storage integration when paired with the service-role key. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Optional server-only Supabase Storage key. Never place it in frontend code. |
@@ -232,12 +234,24 @@ For exact setup steps and required variables, see [RENDER_DEPLOYMENT.md](RENDER_
 
 The initial administrator bootstrap variables are one-time setup values. They have been removed from the deployed Render environment after the first administrator was created. Do not add them or any other secrets to this repository.
 
+### Configure zero-cost transactional email
+
+Render Free blocks outbound SMTP ports. CourtFlow therefore sends production login and password-reset codes through the **Brevo transactional email API over HTTPS**.
+
+1. Create a free Brevo account at [brevo.com](https://www.brevo.com/).
+2. In **Settings → Senders & IP**, add the sender email address and complete its email verification.
+3. Create a Brevo API key in the Brevo dashboard.
+4. In Render, add `BREVO_API_KEY` and `BREVO_SENDER_EMAIL`. Set `BREVO_SENDER_NAME` to `CourtFlow` if desired.
+5. Redeploy and test both login OTP and password-reset email delivery.
+
+Brevo currently lists 300 sends per day on its free plan; free-plan messages include Brevo branding. Check the [current free-plan limits](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan) before relying on the quota. See the [transactional email API guide](https://developers.brevo.com/docs/send-a-transactional-email) for the API contract.
+
 ## Security and data handling
 
 - Keep `.env`, database URLs, passwords, API keys, JWT secrets, and Gmail App Passwords out of Git.
 - Use a unique, long `JWT_SECRET` in each environment.
 - Keep `courtflow_private` out of the Supabase Data API; the backend uses a server-side database connection.
-- Production email OTP is enabled through Gmail SMTP; mobile demo OTP is disabled.
+- Production email OTP uses the Brevo HTTPS API; mobile demo OTP is disabled. Render Free blocks outbound SMTP ports, so production must use the API path.
 - Password reset and login verification use email OTP codes with a five-minute lifetime.
 - The application enforces role checks in its Flask routes and sets browser security headers.
 - The maximum accepted upload size is 10 MB. Supported document extensions are PDF, DOC, DOCX, JPG, JPEG, and PNG.
