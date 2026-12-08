@@ -232,7 +232,7 @@ For exact setup steps and required variables, see [RENDER_DEPLOYMENT.md](RENDER_
 | `SUPABASE_SERVICE_ROLE_KEY` | Optional server-only Supabase Storage key. Never place it in frontend code. |
 | `SUPABASE_STORAGE_BUCKET` | Private storage bucket name; defaults to `courtflow-documents`. |
 
-The initial administrator bootstrap variables are one-time setup values. They have been removed from the deployed Render environment after the first administrator was created. Do not add them or any other secrets to this repository.
+The initial administrator bootstrap variable values have been cleared after the first administrator was created. Keep them empty; do not add them or any other secrets to this repository.
 
 ### Configure zero-cost transactional email
 
@@ -244,7 +244,7 @@ Render Free blocks outbound SMTP ports. CourtFlow therefore sends production log
 4. In Render, add `BREVO_API_KEY` and `BREVO_SENDER_EMAIL`. Set `BREVO_SENDER_NAME` to `CourtFlow` if desired.
 5. Redeploy and test both login OTP and password-reset email delivery.
 
-Brevo currently lists 300 sends per day on its free plan; free-plan messages include Brevo branding. Check the [current free-plan limits](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan) before relying on the quota. See the [transactional email API guide](https://developers.brevo.com/docs/send-a-transactional-email) for the API contract.
+Brevo currently lists 300 sends per day on its free plan; free-plan messages include Brevo branding. Check the [current free-plan limits](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan) before relying on the quota. Free sender addresses such as Gmail cannot be domain-authenticated; Brevo may replace the visible sender domain with a Brevo-managed domain. A custom domain you control is needed for stable branded sender identity and proper domain authentication. See the [transactional email API guide](https://developers.brevo.com/docs/send-a-transactional-email) for the API contract.
 
 ## Security and data handling
 
