@@ -2,6 +2,7 @@
 from __future__ import annotations
 import csv,hashlib,hmac,io,json,os,sqlite3,textwrap,time,uuid,warnings,secrets,logging,smtplib,ssl,re,zipfile,mimetypes
 from email.message import EmailMessage
+import urllib.error,urllib.request
 warnings.filterwarnings('ignore',message='.*parameter "ln" is deprecated.*')
 from datetime import date,datetime,time as datetime_time,timedelta,timezone
 from functools import wraps
@@ -349,22 +350,37 @@ def dispatch_hearing_reminders(days_ahead=None):
   participants=all('SELECT lawyer_id id FROM case_lawyers WHERE case_id=? UNION SELECT client_id id FROM case_clients WHERE case_id=?',(h['case_id'],h['case_id']))
   for p in participants:
    if _claim_hearing_reminder(h['id'],p['id'],hearing_day):
-    notify(p['id'],'Upcoming hearing reminder',f"{h['case_number']} is scheduled for {hearing_day} at {h['hearing_time'] or 'time TBA'}.",'Hearing Reminder');sent+=1
- return sent
-
-def send_otp_email(user,code,purpose):
+    notify(p['id'],'Upcoming hearing reminder',f"{h['case_number']} is scheduled for {hearing_day} at {h['hearing_time'] or 'time TBA'}.",'Hearindef send_otp_email(user,code,purpose):
+ subject=f'CourtFlow {purpose.title()} verification code'
+ body=f"CourtFlow\\n\\nYour one-time verification code is {code}. It expires in exactly 5 minutes.\\n\\nIf you did not request this code, ignore this email and secure your account."
+ api_key=os.environ.get('BREVO_API_KEY','').strip()
+ if api_key:
+  sender=(os.environ.get('BREVO_SENDER_EMAIL') or os.environ.get('GMAIL_EMAIL','')).strip()
+  if not sender:raise RuntimeError('BREVO_SENDER_EMAIL must be set to a verified Brevo sender address.')
+  payload={'sender':{'name':os.environ.get('BREVO_SENDER_NAME','CourtFlow').strip() or 'CourtFlow','email':sender},'to':[{'email':user['email']}],'subject':subject,'textContent':body}
+  req=urllib.request.Request('https://api.brevo.com/v3/smtp/email',data=json.dumps(payload).encode('utf-8'),headers={'accept':'application/json','api-key':api_key,'content-type':'application/json'},method='POST')
+  try:
+   with urllib.request.urlopen(req,timeout=15) as response:
+    if not 200<=response.status<300:raise RuntimeError(f'Brevo email API returned HTTP {response.status}.')
+  except urllib.error.HTTPError as exc:
+   raise RuntimeError(f'Brevo email API rejected the request (HTTP {exc.code}).') from None
+  except urllib.error.URLError:
+   raise RuntimeError('Could not connect to the Brevo email API.') from None
+  return
+ if PRODUCTION:raise RuntimeError('BREVO_API_KEY is required for production email delivery because Render Free blocks outbound SMTP.')
  sender=os.environ.get('GMAIL_EMAIL','').strip();password=os.environ.get('GMAIL_APP_PASSWORD','').strip()
- if not sender or not password:raise RuntimeError('Email delivery is not configured.')
- msg=EmailMessage();msg['Subject']=f'CourtFlow {purpose.title()} verification code';msg['From']=sender;msg['To']=user['email']
- msg.set_content(f"CourtFlow\n\nYour one-time verification code is {code}. It expires in exactly 5 minutes.\n\nIf you did not request this code, ignore this email and secure your account.")
+ if not sender or not password:raise RuntimeError('Configure BREVO_API_KEY or local Gmail SMTP credentials for email delivery.')
+ msg=EmailMessage();msg['Subject']=subject;msg['From']=sender;msg['To']=user['email'];msg.set_content(body)
  with smtplib.SMTP_SSL('smtp.gmail.com',465,context=ssl.create_default_context(),timeout=15) as smtp:
   smtp.login(sender,password);smtp.send_message(msg)
 
 def log_email_delivery_failure(purpose,user,code,exc):
  detail=str(exc)
- for secret in (os.environ.get('GMAIL_APP_PASSWORD','').strip(),str(code or ''),os.environ.get('GMAIL_EMAIL','').strip()):
+ for secret in (os.environ.get('BREVO_API_KEY','').strip(),os.environ.get('GMAIL_APP_PASSWORD','').strip(),str(code or ''),os.environ.get('GMAIL_EMAIL','').strip(),os.environ.get('BREVO_SENDER_EMAIL','').strip()):
   if secret:detail=detail.replace(secret,'[redacted]')
  app.logger.warning('%s email delivery failed for user id %s (%s): %s',purpose,user['id'],type(exc).__name__,detail[:300])
+
+,type(exc).__name__,detail[:300])
 
 def _otp_digest(challenge_id,code):return hashlib.sha256(f'{challenge_id}:{code}:{SECRET}'.encode()).hexdigest()
 def _rate_limit(key,limit=10,window=900):
@@ -700,7 +716,7 @@ def request_otp():
  if method=='email':
   try:send_otp_email(u,code,'login')
   except Exception as exc:
-   run('UPDATE otp_challenges SET used=1 WHERE id=?',(challenge,));log_email_delivery_failure('OTP',u,code,exc);return jsonify(error='Could not send the verification email. Check Gmail SMTP configuration and try again.'),503
+   run('UPDATE otp_challenges SET used=1 WHERE id=?',(challenge,));log_email_delivery_failure('OTP',u,code,exc);return jsonify(error='Could not send the verification email. Please try again later.'),503
   return jsonify(message='A verification code was sent to your email.',delivery='email',expires_in=OTP_TTL_SECONDS)
  return jsonify(message='Mobile OTP is Demo Mode. Enter the code displayed below.',delivery='mobile_demo',demo_code=code,expires_in=OTP_TTL_SECONDS)
 @app.post('/api/auth/verify-otp')
