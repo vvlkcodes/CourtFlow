@@ -7,6 +7,7 @@ from datetime import date,datetime,time as datetime_time,timedelta,timezone
 from functools import wraps
 from pathlib import Path
 from flask import Flask,Response,jsonify,render_template,request,send_from_directory,stream_with_context
+from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash,generate_password_hash
 from werkzeug.utils import secure_filename
 import jwt as pyjwt
@@ -144,8 +145,11 @@ def db():
   return pymysql.connect(host=u.hostname,port=u.port or 3306,user=unquote(u.username or ''),password=unquote(u.password or ''),database=u.path.lstrip('/'),charset='utf8mb4',cursorclass=pymysql.cursors.DictCursor,autocommit=False)
  d=sqlite3.connect(DB);d.row_factory=sqlite3.Row;d.execute('PRAGMA foreign_keys=ON');return d
 def _sql(sql):
- if DB_DIALECT=='sqlite': return re.sub(r'(\b\w+)\s*<=>\s*\?',r'\1 IS ?',sql)
- if DB_DIALECT=='mysql':
+ # Resolve the dialect from the active connection URI so tests and controlled
+ # runtime reconfiguration cannot leave SQL translation on a stale module constant.
+ dialect='postgres' if DATABASE_URL.startswith(('postgres://','postgresql://')) else ('mysql' if DATABASE_URL.startswith(('mysql://','mysql+pymysql://')) else 'sqlite')
+ if dialect=='sqlite': return re.sub(r'(\b\w+)\s*<=>\s*\?',r'\1 IS ?',sql)
+ if dialect=='mysql':
   sql=sql.replace('INSERT OR IGNORE INTO','INSERT IGNORE INTO').replace('INSERT OR REPLACE INTO','REPLACE INTO').replace('case_id IS ?', 'case_id <=> __CF_PARAM__').replace('INSERT INTO case_lawyers VALUES', 'INSERT IGNORE INTO case_lawyers VALUES').replace('INSERT INTO case_clients VALUES', 'INSERT IGNORE INTO case_clients VALUES')
   old='INSERT INTO lawyer_requests(client_id,lawyer_id,case_id,message,status,created_at) VALUES(?,?,?,?,?,?)'
   sql=sql.replace(old,old.replace('INSERT INTO','INSERT IGNORE INTO'))
@@ -1452,6 +1456,10 @@ def large(e):return jsonify(error='File is too large. Maximum permitted size is 
 def bad_request(e):return jsonify(error='The request is invalid.'),400
 @app.errorhandler(Exception)
 def unexpected(e):
+ # Preserve routing/client HTTP statuses (404/405/413/etc.) instead of
+ # converting every Werkzeug HTTPException into an internal server error.
+ if isinstance(e,HTTPException):
+  return jsonify(error=e.description),e.code or 400,e.get_headers()
  app.logger.exception('Unhandled request error')
  return jsonify(error='An unexpected server error occurred.'),500
 @app.get('/health')
