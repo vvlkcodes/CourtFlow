@@ -97,6 +97,50 @@ def test_login_rate_limit(isolated_database):
     assert client.post('/api/auth/request-otp', json={'email': 'admin@test.local', 'password': 'wrong'}).status_code == 429
 
 
+def test_brevo_api_delivery_uses_https_and_verified_sender(monkeypatch):
+    captured = {}
+
+    class FakeResponse:
+        status = 201
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+
+    def fake_urlopen(req, timeout):
+        captured['url'] = req.full_url
+        captured['headers'] = {key.lower(): value for key, value in req.header_items()}
+        captured['payload'] = cf.json.loads(req.data.decode('utf-8'))
+        captured['timeout'] = timeout
+        return FakeResponse()
+
+    monkeypatch.setenv('BREVO_API_KEY', 'test-brevo-api-key')
+    monkeypatch.setenv('BREVO_SENDER_EMAIL', 'verified@example.test')
+    monkeypatch.setenv('BREVO_SENDER_NAME', 'CourtFlow Test')
+    monkeypatch.delenv('GMAIL_EMAIL', raising=False)
+    monkeypatch.delenv('GMAIL_APP_PASSWORD', raising=False)
+    monkeypatch.setattr(cf.urllib.request, 'urlopen', fake_urlopen)
+
+    cf.send_otp_email({'email': 'recipient@example.test'}, '123456', 'login')
+
+    assert captured['url'] == 'https://api.brevo.com/v3/smtp/email'
+    assert captured['headers']['api-key'] == 'test-brevo-api-key'
+    assert captured['headers']['content-type'] == 'application/json'
+    assert captured['timeout'] == 15
+    assert captured['payload']['sender'] == {'name': 'CourtFlow Test', 'email': 'verified@example.test'}
+    assert captured['payload']['to'] == [{'email': 'recipient@example.test'}]
+    assert captured['payload']['subject'] == 'CourtFlow Login verification code'
+    assert '123456' in captured['payload']['textContent']
+    assert '5 minutes' in captured['payload']['textContent']
+
+
+def test_production_email_requires_brevo_api_instead_of_blocked_smtp(monkeypatch):
+    monkeypatch.setattr(cf, 'PRODUCTION', True)
+    monkeypatch.delenv('BREVO_API_KEY', raising=False)
+    monkeypatch.setenv('GMAIL_EMAIL', 'sender@example.test')
+    monkeypatch.setenv('GMAIL_APP_PASSWORD', 'local-test-password')
+    with pytest.raises(RuntimeError, match='BREVO_API_KEY'):
+        cf.send_otp_email({'email': 'recipient@example.test'}, '123456', 'login')
+
+
 def test_email_otp_does_not_return_code(isolated_database, monkeypatch):
     sent = []; monkeypatch.setattr(cf, 'send_otp_email', lambda user, code, purpose: sent.append((user['email'], code, purpose)))
     response = request_otp(cf.app.test_client(), 'email')
