@@ -26,7 +26,7 @@ In Supabase Dashboard, open **Project > Connect** and copy the **Session pooler*
 - `BREVO_SENDER_EMAIL`: sender email address registered and verified in Brevo
 - `BREVO_SENDER_NAME`: optional sender display name; defaults to CourtFlow
 
-After the first successful boot creates the administrator, remove `COURTFLOW_BOOTSTRAP_ADMIN_PASSWORD` and `COURTFLOW_BOOTSTRAP_ADMIN_EMAIL` from Render and redeploy. The created account remains in PostgreSQL. Keep the Brevo API key and verified sender settings configured or production email OTP cannot be delivered. Mobile demo OTP is disabled in production. Render Free blocks SMTP ports 25, 465, and 587, so CourtFlow uses the Brevo HTTPS endpoint. Gmail SMTP remains an optional local-development fallback only.
+After the first successful boot creates the administrator, clear the values of `COURTFLOW_BOOTSTRAP_ADMIN_PASSWORD`, `COURTFLOW_BOOTSTRAP_ADMIN_EMAIL`, and `COURTFLOW_BOOTSTRAP_ADMIN_NAME` in Render. The created account remains in PostgreSQL. Keep the Brevo API key and verified sender settings configured or production email OTP cannot be delivered. Mobile demo OTP is disabled in production. Render Free blocks SMTP ports 25, 465, and 587, so CourtFlow uses the Brevo HTTPS endpoint. Gmail SMTP remains an optional local-development fallback only.
 
 Optional variables:
 
@@ -43,7 +43,7 @@ Optional variables:
 4. Add `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, and optionally `BREVO_SENDER_NAME` to the Render service environment.
 5. Redeploy and verify both login OTP and password-reset email delivery. Never place the API key in GitHub or frontend code.
 
-Brevo documents the [transactional email endpoint](https://developers.brevo.com/docs/send-a-transactional-email) and currently lists 300 sends/day on its free plan; the free tier adds Brevo branding. Confirm the [current quota](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan) before use.
+Brevo documents the [transactional email endpoint](https://developers.brevo.com/docs/send-a-transactional-email) and currently lists 300 sends/day on its free plan; the free tier adds Brevo branding. Confirm the [current quota](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan) before use. Free addresses such as Gmail cannot be domain-authenticated; Brevo may rewrite the visible sender domain to a Brevo-managed domain. A custom domain you control is needed for stable branded sender identity and domain authentication.
 
 ## Operational notes
 
