@@ -1454,6 +1454,10 @@ def public():
 def large(e):return jsonify(error='File is too large. Maximum permitted size is 10 MB.'),413
 @app.errorhandler(400)
 def bad_request(e):return jsonify(error='The request is invalid.'),400
+@app.errorhandler(404)
+def not_found(e):return jsonify(error='The requested resource was not found.'),404
+@app.errorhandler(405)
+def method_not_allowed(e):return jsonify(error='This HTTP method is not allowed for the requested resource.'),405
 @app.errorhandler(Exception)
 def unexpected(e):
  # Preserve routing/client HTTP statuses (404/405/413/etc.) instead of
