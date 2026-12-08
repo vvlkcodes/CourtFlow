@@ -350,9 +350,12 @@ def dispatch_hearing_reminders(days_ahead=None):
   participants=all('SELECT lawyer_id id FROM case_lawyers WHERE case_id=? UNION SELECT client_id id FROM case_clients WHERE case_id=?',(h['case_id'],h['case_id']))
   for p in participants:
    if _claim_hearing_reminder(h['id'],p['id'],hearing_day):
-    notify(p['id'],'Upcoming hearing reminder',f"{h['case_number']} is scheduled for {hearing_day} at {h['hearing_time'] or 'time TBA'}.",'Hearindef send_otp_email(user,code,purpose):
+    notify(p['id'],'Upcoming hearing reminder',f"{h['case_number']} is scheduled for {hearing_day} at {h['hearing_time'] or 'time TBA'}.",'Hearing Reminder');sent+=1
+ return sent
+
+def send_otp_email(user,code,purpose):
  subject=f'CourtFlow {purpose.title()} verification code'
- body=f"CourtFlow\\n\\nYour one-time verification code is {code}. It expires in exactly 5 minutes.\\n\\nIf you did not request this code, ignore this email and secure your account."
+ body=f"CourtFlow\n\nYour one-time verification code is {code}. It expires in exactly 5 minutes.\n\nIf you did not request this code, ignore this email and secure your account."
  api_key=os.environ.get('BREVO_API_KEY','').strip()
  if api_key:
   sender=(os.environ.get('BREVO_SENDER_EMAIL') or os.environ.get('GMAIL_EMAIL','')).strip()
@@ -379,8 +382,6 @@ def log_email_delivery_failure(purpose,user,code,exc):
  for secret in (os.environ.get('BREVO_API_KEY','').strip(),os.environ.get('GMAIL_APP_PASSWORD','').strip(),str(code or ''),os.environ.get('GMAIL_EMAIL','').strip(),os.environ.get('BREVO_SENDER_EMAIL','').strip()):
   if secret:detail=detail.replace(secret,'[redacted]')
  app.logger.warning('%s email delivery failed for user id %s (%s): %s',purpose,user['id'],type(exc).__name__,detail[:300])
-
-,type(exc).__name__,detail[:300])
 
 def _otp_digest(challenge_id,code):return hashlib.sha256(f'{challenge_id}:{code}:{SECRET}'.encode()).hexdigest()
 def _rate_limit(key,limit=10,window=900):
