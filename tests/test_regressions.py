@@ -31,6 +31,16 @@ def test_sql_dialect_translation_for_sqlite_and_mysql(monkeypatch):
     assert 'case_id <=> %s' in cf._sql('SELECT id FROM lawyer_requests WHERE case_id IS ?')
 
 
+def test_unknown_routes_and_method_errors_keep_http_status_codes():
+    client = cf.app.test_client()
+    missing = client.get('/this-route-does-not-exist')
+    wrong_method = client.post('/')
+    assert missing.status_code == 404
+    assert missing.is_json
+    assert wrong_method.status_code == 405
+    assert wrong_method.is_json
+
+
 def test_proceeding_next_hearing_normalization_and_validation(isolated_database):
     client = cf.app.test_client()
     admin_auth = headers(isolated_database['admin_id'])
