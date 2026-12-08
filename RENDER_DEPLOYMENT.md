@@ -22,10 +22,11 @@ In Supabase Dashboard, open **Project > Connect** and copy the **Session pooler*
 - `COURTFLOW_BOOTSTRAP_ADMIN_EMAIL`: the intended initial administrator's email
 - `COURTFLOW_BOOTSTRAP_ADMIN_PASSWORD`: unique password with at least 12 characters, letters and numbers
 - `COURTFLOW_BOOTSTRAP_ADMIN_NAME`: optional; defaults to CourtFlow Administrator
-- `GMAIL_EMAIL`: Gmail address used to deliver login and password-reset OTPs
-- `GMAIL_APP_PASSWORD`: Gmail App Password (not the regular Gmail password)
+- `BREVO_API_KEY`: Brevo transactional email API key (HTTPS)
+- `BREVO_SENDER_EMAIL`: sender email address registered and verified in Brevo
+- `BREVO_SENDER_NAME`: optional sender display name; defaults to CourtFlow
 
-After the first successful boot creates the administrator, remove `COURTFLOW_BOOTSTRAP_ADMIN_PASSWORD` and `COURTFLOW_BOOTSTRAP_ADMIN_EMAIL` from Render and redeploy. The created account remains in PostgreSQL. Keep the email sender settings configured or production email OTP cannot be delivered. Mobile demo OTP is disabled in production.
+After the first successful boot creates the administrator, remove `COURTFLOW_BOOTSTRAP_ADMIN_PASSWORD` and `COURTFLOW_BOOTSTRAP_ADMIN_EMAIL` from Render and redeploy. The created account remains in PostgreSQL. Keep the Brevo API key and verified sender settings configured or production email OTP cannot be delivered. Mobile demo OTP is disabled in production. Render Free blocks SMTP ports 25, 465, and 587, so CourtFlow uses the Brevo HTTPS endpoint. Gmail SMTP remains an optional local-development fallback only.
 
 Optional variables:
 
@@ -33,6 +34,16 @@ Optional variables:
 - `SUPABASE_SERVICE_ROLE_KEY`: optional server-only Storage key; never expose in frontend code. When omitted, CourtFlow stores document bytes in the private PostgreSQL schema.
 - `SUPABASE_STORAGE_BUCKET=courtflow-documents`
 - `WEB_CONCURRENCY=1`
+
+## Brevo transactional email setup
+
+1. Create a free Brevo account.
+2. Add a sender using the email address CourtFlow should send from, then complete the sender verification email.
+3. Generate an API key in Brevo.
+4. Add `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, and optionally `BREVO_SENDER_NAME` to the Render service environment.
+5. Redeploy and verify both login OTP and password-reset email delivery. Never place the API key in GitHub or frontend code.
+
+Brevo documents the [transactional email endpoint](https://developers.brevo.com/docs/send-a-transactional-email) and currently lists 300 sends/day on its free plan; the free tier adds Brevo branding. Confirm the [current quota](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan) before use.
 
 ## Operational notes
 
